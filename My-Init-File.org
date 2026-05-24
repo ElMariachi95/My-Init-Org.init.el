@@ -1,0 +1,408 @@
+#+title: My Emacs Configuration Code
+#+property: header-args :results none :tangle "~/.emacs.d/init.el"
+#+startup: overview 
+
+* Customization Configuration
+
+  ;; Persist all customisations in a separate file called "custom.el".
+  ;; It is in the same directory as the "init.el".
+  ;;
+  ;; Without The `custom-file', Emacs writes directly to the "init.el",
+  ;; which can be confusing.
+
+
+  #+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+    (setq custom-file (locate-user-emacs-file "custom.el"))
+    (load custom-file :no-error-if-file-is-missing)
+  #+end_src
+
+* Core Setup & Essentials
+** Lexical Binding 
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+;;; org-agda-mode.el --- Major mode for working with literate Org Agda files
+;;; -*- lexical-binding: t
+
+;;; Commentary:
+
+;; A Major mode for editing Agda code embedded in Org files (.lagda.org files.)
+;; See the Agda manual for more information:
+;; https://agda.readthedocs.io/en/v2.6.1/tools/literate-programming.html#literate-org
+
+;;; Code:
+#+end_src
+
+** Essential Links to Download Packages
+This allows to download packages via 3rd party
+The last two lines allow to "use pacakge" without writing "ensure t" everytime.
+Nice shortcut!
+
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+  (require 'package)
+
+  (setq package-archives
+        '(("gnu-elpa" . "https://elpa.gnu.org/packages/")
+          ("nongnu" . "https://elpa.nongnu.org/nongnu/")
+          ("melpa" . "https://melpa.org/packages/")))
+
+  (package-initialize)
+
+  (require 'use-package-ensure)
+  (setq use-package-always-ensure t)
+#+end_src
+Simple library for asynchronous processing in Emacs. Makes package installation about 30 sec faster. Only works with package.el.
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+  (setq package-quickstart t) ;; For blazingly fast startup times, this line makes startup miles faster
+
+  (use-package async
+  :defer
+  :custom
+  (dired-async-mode t)
+  (async-bytecomp-package-mode t)
+  (async-bytecomp-allowed-packages '(all))
+  (async-package-do-action t))
+#+end_src
+
+* Minibuffer Compeletion Packages
+** Vertico
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+
+  ;; ;; Vertico
+  ;; (use-package vertico 
+  ;;   :ensure t
+  ;;   :init
+  ;;   (vertico-mode 1)
+  ;;   (vertico-mouse-mode 1)
+
+  ;;   :config
+  ;;   ;; This allows different layouts for different types of commands
+  ;;   (vertico-multiform-mode 1)
+
+  ;;   ;; This is the magic line that makes 'embark-prefix-help' 
+  ;;   ;; display in a grid like which-key
+  ;;   (add-to-list 'vertico-multiform-categories '(embark-keybinding grid)))
+
+(use-package vertico 
+  :ensure t
+  :init
+  (vertico-mode 1)
+  (vertico-mouse-mode 1)
+
+  :config
+  ;; PERF FIX: Wait 0.15s after typing before filtering matches
+  ;; This prevents Emacs from lagging during fast typing
+  (setq vertico-input-delay 0.25)
+
+  ;; This allows different layouts for different types of commands
+  (vertico-multiform-mode 1)  
+
+  ;; This is the magic line that makes 'embark-prefix-help' 
+  ;; display in a grid like which-key
+  (add-to-list 'vertico-multiform-categories '(embark-keybinding grid)))
+#+end_src
+** Marginalia
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+  ;; Marginalia:
+    (use-package marginalia
+      :ensure t
+      :config
+      (marginalia-mode 1))
+
+  (use-package nerd-icons-completion
+  :after marginalia
+  :config
+  (nerd-icons-completion-mode)
+  :hook
+  (marginalia-mode . nerd-icons-completion-marginalia-setup))
+#+end_src
+** Embark 
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+  ;; Embark: The core action and help replacement
+  (use-package embark
+    :ensure t
+    :bind
+    (("C-."   . embark-act)         ;; Action on what is at point
+     ("C-;"   . embark-dwim)        ;; Do What I Mean (context-aware)
+     ("C-h B" . embark-bindings))   ;; Better 'describe-bindings'
+    :init
+    ;; THE KEY SETTING: Replaces standard help with the Embark version. A better version of 'which-key'
+    (setq prefix-help-command #'embark-prefix-help-command)
+    :config
+    ;; Hide the mode line in Embark buffers for a cleaner look
+    (add-to-list 'display-buffer-alist
+                 '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
+                   nil
+                   (window-parameters (mode-line-format . none)))))
+#+end_src
+** Orderless
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+  (use-package orderless
+    :ensure t
+    :custom
+    (completion-styles '(orderless basic))
+    (completion-category-overrides '((file (styles partial-completion)))))
+#+end_src
+** Consult
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+  (use-package consult
+    :bind (("C-x r b" . consult-bookmark)                   
+  	 ("C-x b" . consult-buffer)                            ;; Switch to buffers and recent buffers with a preview
+  	 ("C-s"   . consult-line)))                            ;; Search thru files with a preview
+
+
+  ;; Embark-Consult: Integration if you use the Consult package
+  (use-package embark-consult
+    :ensure t
+    :after (embark consult))
+#+end_src
+* General Useful Settings
+** Config
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+      (global-auto-revert-mode t) ;;this is to help stop this message "want to read disk" when opening init file after tangling
+
+      (setq gc-cons-threshold 100000000) ;; Garbage control for smoother start up
+
+      (defvar better-gc-cons-threshold 134217728 ; 128mb
+        "The default value to use for `gc-cons-threshold'.")
+
+      (savehist-mode 1)                  ;; Saves your history
+      (save-place-mode 1)                ;; Saves your cursor from last opening of file 
+
+      (global-set-key (kbd "<f5>") 'eval-buffer) ;; 
+        
+
+      (cua-mode 1) ;; When CUA mode is enabled, the keys C-x, C-c, C-v, and C-z invoke commands that cut (kill), copy, paste (yank),
+
+
+      (global-display-line-numbers-mode 1)
+
+      (delete-selection-mode t)   ;; Select text and delete it by typing.
+      (electric-indent-mode nil)  ;; Turn off the weird indenting that Emacs does by default.
+      (electric-pair-mode t)      ;; Turns on automatic parens pairing
+      (blink-cursor-mode nil)     ;; Don't blink cursor
+      (global-hl-line-mode t)               ;; Highlight current line
+
+
+      
+    (setq make-backup-files nil)        ;; Stop creating ~ backup files
+    (setq auto-save-default nil)        ;; Stop creating # auto save files
+    (setq delete-by-moving-to-trash t)  ;; Move deleted files to the system trash
+
+
+
+
+
+  ;; 3. Enforce Butter-Smooth Line-by-Line Scrolling
+  (setq scroll-conservatively 101) ;; Force Emacs to never violently snap the cursor to center
+  (setq scroll-margin 0)           ;; Set margin to 0 first to eliminate layout recalculation lag
+  (setq mouse-wheel-progressive-speed nil) ;; Smooth, predictable scroll speed
+
+  ;; 4. Modern UI Scroll Precision (Only runs if you have Emacs 29+)
+  (when (fboundp 'pixel-scroll-precision-mode)
+    (pixel-scroll-precision-mode 1)
+    (setq pixel-scroll-precision-use-momentum nil))
+
+    ;; Force Emacs to use fast font backends
+  (setq-default x-ft-font-index nil)
+  (modify-frame-parameters nil '((font-backend . (xft ftcr))))
+
+  ;; Turn off all audible and visual bell noise effects completely
+(setq ring-bell-function 'ignore)
+
+#+end_src
+** Quit Action 'C-g' Quality of Life
+The generic `keyboard-quit' or 'C-g' does not do the expected thing when
+the minibuffer is open.  Whereas we want it to close the
+minibuffer, even without explicitly focusing it. You need this!!!
+
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+  (use-package emacs
+    :ensure nil
+    :demand t
+    :init
+    (defun prot/keyboard-quit-dwim ()
+      "Do-What-I-Mean behaviour for a general `keyboard-quit'."
+      (interactive)
+      (cond
+       ((region-active-p)
+        (keyboard-quit))
+       ((derived-mode-p 'completion-list-mode)
+        (delete-completion-window))
+       ((> (minibuffer-depth) 0)
+        (abort-recursive-edit))
+       (t
+        (keyboard-quit))))
+    :bind
+    ("C-g" . prot/keyboard-quit-dwim)) ;; this is a test to see how laggy this set up is. 
+
+
+#+end_src
+* Nice 3rd party packages
+** Crux Package
+This is allows me to have init file as a keybinding. There's other stuff that comes with it
+but I don't know if it's useful for me atm. 
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+  (use-package crux
+    :bind ("C-c i" . crux-find-user-init-file))
+#+end_src
+** Avy Package
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+  (use-package avy
+    :bind* (("C-'"   . avy-goto-char-2)   ;; The "website" shortcut
+            ("C-c j" . avy-goto-word-1)   
+
+            ("M-g l" . avy-goto-line)))
+#+end_src
+** Themes & Fonts
+*** Doom Theme & Modeline Package
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+  (use-package doom-themes
+    :config
+    (load-theme 'doom-outrun-electric t))    ;;<-----  this is a MUST. The emacsclient/daemon server will not run the theme
+  ;;        if that code is not on here! Keep it!
+
+  (use-package doom-modeline
+    :custom
+    (doom-modeline-height 25) ;; Set modeline height
+    :hook (after-init . doom-modeline-mode))
+
+  (use-package nerd-icons :defer)
+
+  (use-package nerd-icons-dired
+    :hook (dired-mode . nerd-icons-dired-mode))
+
+  (use-package nerd-icons-ibuffer
+    :hook (ibuffer-mode . nerd-icons-ibuffer-mode))
+#+end_src
+*** Nerd Icons
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+(use-package nerd-icons :defer)
+
+(use-package nerd-icons-dired
+  :hook (dired-mode . nerd-icons-dired-mode))
+
+(use-package nerd-icons-ibuffer
+  :hook (ibuffer-mode . nerd-icons-ibuffer-mode))
+#+end_src
+** Denote Package
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+  (use-package denote
+    :ensure t
+    :hook (dired-mode . denote-dired-mode)
+    :bind
+    (("C-c n n" . denote)
+     ("C-c n r" . denote-rename-file)
+     ("C-c n l" . denote-link)
+     ("C-c n b" . denote-backlinks)
+     ("C-c n d" . denote-dired)
+     ("C-c n g" . denote-grep))
+    :config
+    (setq denote-directory (expand-file-name "~/Documents/notes/"))
+
+    ;; Automatically rename Denote buffers when opening them so that
+    ;; instead of their long file name they have, for example, a literal
+    ;; "[D]" followed by the file's title.  Read the docstring of
+    ;; `denote-rename-buffer-format' for how to modify this.
+    (denote-rename-buffer-mode 1))
+#+end_src
+** Magit & Transient 
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+  (use-package transient
+    :defer
+    :config
+    (define-key transient-map (kbd "<escape>") 'transient-quit-one)) ;; Make escape quit magit prompts
+
+  (use-package magit
+    :defer
+    :custom (magit-diff-refine-hunk (quote all)) ;; Shows inline diff
+    :config
+    (setopt magit-format-file-function #'magit-format-file-nerd-icons) ;; Magit nerd icons
+    )
+#+end_src
+** Helpful Package
+An alternative to the built-in Emacs help that provides much more contextual information.
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+  (use-package helpful
+    :bind
+    ;; Note that the built-in `describe-function' includes both functions
+    ;; and macros. `helpful-function' is functions only, so we provide
+    ;; `helpful-callable' as a drop-in replacement.
+    ("C-h f" . helpful-callable)
+    ("C-h v" . helpful-variable)
+    ("C-h k" . helpful-key)
+    ("C-h x" . helpful-command)
+    )
+#+end_src
+* Agda Configurations
+** Load File for Agda
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+  (load-file (let ((coding-system-for-read 'utf-8))
+               (shell-command-to-string "agda --emacs-mode locate")))
+#+end_src
+** Org-Agda Configurations
+#+begin_src emacs-lisp :tangle ~/.emacs.d/init.el
+
+  (use-package polymode)
+
+  (add-to-list 'load-path (expand-file-name "~/.emacs.d/lisp/"))
+  (require 'org-agda-mode)
+    
+  (defgroup org-agda-mode nil
+      "org-agda-mode customisations"
+      :group 'languages)
+
+  (defcustom use-agda-input t
+      "Whether to use Agda input mode in non-Agda parts of the file."
+      :group 'org-agda-mode
+      :type 'boolean)
+
+  (define-hostmode poly-org-agda-hostmode
+    		 :mode 'org-mode
+    		 :keep-in-mode 'host)
+
+  (define-innermode poly-org-agda-innermode
+    		  :mode 'agda2-mode
+    		  :head-matcher "#\\+begin_src agda2"
+    		  :tail-matcher "#\\+end_src"
+    		  ;; Keep the code block wrappers in Org mode, so they can be folded, etc.
+    		  :head-mode 'org-mode
+    		  :tail-mode 'org-mode
+    		  ;; Disable font-lock-mode, which interferes with Agda annotations,
+    		  ;; and undo the change to indent-line-function Polymode makes.
+    		  :init-functions '((lambda (_) (font-lock-mode 0))
+    				    (lambda (_) (setq indent-line-function #'indent-relative))))
+
+   (define-polymode org-agda-mode
+    		 :hostmode 'poly-org-agda-hostmode
+    		 :innermodes '(poly-org-agda-innermode)
+    		 (when use-agda-input (set-input-method "Agda")))
+
+   (assq-delete-all 'background agda2-highlight-faces)
+
+        ;;;###autoload
+    (add-to-list 'auto-mode-alist '("\\.lagda.org" . org-agda-mode))
+
+    (provide 'org-agda-mode)
+    ;;; org-agda-mode ends here
+
+
+  ;; Redirect all auto-save files to a dedicated temp directory
+(setq auto-save-file-name-transforms
+      `((".*" ,(expand-file-name "auto-save/" user-emacs-directory) t)))
+
+;; Create the directory if it doesn't exist so Emacs doesn't complain
+(make-directory (expand-file-name "auto-save/" user-emacs-directory) t)
+#+end_src
+
+
